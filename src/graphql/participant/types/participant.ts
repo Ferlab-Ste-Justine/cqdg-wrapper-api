@@ -14,6 +14,7 @@ import { BiospecimensType } from '#src/graphql/biospecimen/types/biospecimen';
 import { FilesType } from '#src/graphql/file/types/file';
 import { StudyType } from '#src/graphql/study/types/study';
 
+import { resolveDemographicList, resolveMultiValueDemographics } from '../demographicsResolver';
 import extendedMapping from '../extendedMapping';
 import DiagnosesType from './diagnoses';
 import FamilyRelationshipsType from './familyRelationships';
@@ -21,21 +22,36 @@ import IcdsType from './icds';
 import ParticipantAgg from './participantAgg';
 import PhenotypesType from './phenotypes';
 
+const CodeDisplayCollectMethodType = new GraphQLObjectType({
+  name: 'CodeDisplayCollectMethodType',
+  fields: () => ({
+    code: { type: GraphQLString },
+    display: { type: GraphQLString },
+  }),
+});
+
+/** Single-valued demographics: gender and sex at birth */
 const CodeDisplayMethodType = new GraphQLObjectType({
   name: 'CodeDisplayMethodType',
   fields: () => ({
     code: { type: GraphQLString },
     display: { type: GraphQLString },
     another_category: { type: GraphQLString },
-    collect_method: {
-      type: new GraphQLObjectType({
-        name: 'CodeDisplayCollectMethodType',
-        fields: () => ({
-          code: { type: GraphQLString },
-          display: { type: GraphQLString },
-        }),
-      }),
+    collect_method: { type: CodeDisplayCollectMethodType },
+  }),
+});
+
+/** Multi-valued demographics: race and ethnicity, with a single collection method */
+const CodeDisplayListMethodType = new GraphQLObjectType({
+  name: 'CodeDisplayListMethodType',
+  fields: () => ({
+    code: { type: new GraphQLList(GraphQLString), resolve: resolveDemographicList('code') },
+    display: { type: new GraphQLList(GraphQLString), resolve: resolveDemographicList('display') },
+    another_category: {
+      type: new GraphQLList(GraphQLString),
+      resolve: resolveDemographicList('another_category'),
     },
+    collect_method: { type: CodeDisplayCollectMethodType },
   }),
 });
 
@@ -48,12 +64,12 @@ export const ParticipantType = new GraphQLObjectType({
     sex: { type: GraphQLString },
     sex_at_birth: { type: CodeDisplayMethodType },
     gender: { type: CodeDisplayMethodType },
-    race: { type: CodeDisplayMethodType },
+    race: { type: CodeDisplayListMethodType, resolve: resolveMultiValueDemographics('race') },
     age_at_recruitment: { type: GraphQLString },
     age_of_death: { type: GraphQLString },
     cause_of_death: { type: GraphQLString },
     deceasedBoolean: { type: GraphQLBoolean },
-    ethnicity: { type: GraphQLString },
+    ethnicity: { type: CodeDisplayListMethodType, resolve: resolveMultiValueDemographics('ethnicity') },
     family_id: { type: GraphQLString },
     family_type: { type: GraphQLString },
     is_a_proband: { type: GraphQLBoolean },
