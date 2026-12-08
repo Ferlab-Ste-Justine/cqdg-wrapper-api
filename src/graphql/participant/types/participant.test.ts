@@ -1,6 +1,11 @@
 import { graphql, GraphQLList, GraphQLObjectType, GraphQLSchema } from 'graphql';
 
-import { resolveLegacyEthnicity, resolveMultiValueDemographics, toList } from '../demographicsResolver';
+import {
+  resolveDemographicList,
+  resolveLegacyEthnicity,
+  resolveMultiValueDemographics,
+  toList,
+} from '../demographicsResolver';
 import { ParticipantType } from './participant';
 
 // Minimal schema exposing ParticipantType: the root resolver returns the raw ES `_source` documents, the same way the
@@ -25,7 +30,7 @@ const query = `{
 }`;
 
 describe('Participant.race, Participant.ethnicities and the deprecated Participant.ethnicity', () => {
-  it('return lists for documents indexed with multi-valued or legacy single-valued demographics', async () => {
+  it('return lists, or null when empty, for multi-valued and legacy single-valued demographics', async () => {
     const schema = buildSchema([
       {
         participant_id: 'P1',
@@ -60,21 +65,21 @@ describe('Participant.race, Participant.ethnicities and the deprecated Participa
           participant_id: 'P1',
           race: {
             code: ['White', 'Another Racial Category'],
-            display: [],
+            display: null,
             another_category: ['Metis'],
             collect_method: { code: 'Self-identified' },
           },
           ethnicity: 'Haitian',
           ethnicities: {
             code: ['Haitian'],
-            display: [],
-            another_category: [],
+            display: null,
+            another_category: null,
             collect_method: { code: 'Self-identified' },
           },
         },
         {
           participant_id: 'P2',
-          race: { code: ['White'], display: [], another_category: [], collect_method: { code: 'Self-identified' } },
+          race: { code: ['White'], display: null, another_category: null, collect_method: { code: 'Self-identified' } },
           ethnicity: 'French Canadian',
           ethnicities: null,
         },
@@ -115,5 +120,15 @@ describe('resolveLegacyEthnicity', () => {
     expect(resolveLegacyEthnicity({})).toBeNull();
     expect(resolveLegacyEthnicity({ ethnicity: null })).toBeNull();
     expect(resolveLegacyEthnicity({ ethnicity: { code: [], display: [] } })).toBeNull();
+  });
+});
+
+describe('resolveDemographicList', () => {
+  it('returns a list for present values and null for missing or empty ones', () => {
+    expect(resolveDemographicList('display')({ display: 'White' })).toEqual(['White']);
+    expect(resolveDemographicList('display')({ display: ['White', 'Black'] })).toEqual(['White', 'Black']);
+    expect(resolveDemographicList('display')({ display: [] })).toBeNull();
+    expect(resolveDemographicList('display')({ display: null })).toBeNull();
+    expect(resolveDemographicList('display')({})).toBeNull();
   });
 });
