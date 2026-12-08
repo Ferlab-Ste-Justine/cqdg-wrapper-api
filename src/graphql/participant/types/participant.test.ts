@@ -1,6 +1,6 @@
 import { graphql, GraphQLList, GraphQLObjectType, GraphQLSchema } from 'graphql';
 
-import { resolveMultiValueDemographics, toList } from '../demographicsResolver';
+import { resolveLegacyEthnicity, resolveMultiValueDemographics, toList } from '../demographicsResolver';
 import { ParticipantType } from './participant';
 
 // Minimal schema exposing ParticipantType: the root resolver returns the raw ES `_source` documents, the same way the
@@ -19,11 +19,12 @@ const query = `{
   participants {
     participant_id
     race { code display another_category collect_method { code } }
-    ethnicity { code display another_category collect_method { code } }
+    ethnicity
+    ethnicities { code display another_category collect_method { code } }
   }
 }`;
 
-describe('Participant.race and Participant.ethnicity', () => {
+describe('Participant.race, Participant.ethnicities and the deprecated Participant.ethnicity', () => {
   it('return lists for documents indexed with multi-valued or legacy single-valued demographics', async () => {
     const schema = buildSchema([
       {
@@ -63,7 +64,8 @@ describe('Participant.race and Participant.ethnicity', () => {
             another_category: ['Metis'],
             collect_method: { code: 'Self-identified' },
           },
-          ethnicity: {
+          ethnicity: 'Haitian',
+          ethnicities: {
             code: ['Haitian'],
             display: [],
             another_category: [],
@@ -73,9 +75,10 @@ describe('Participant.race and Participant.ethnicity', () => {
         {
           participant_id: 'P2',
           race: { code: ['White'], display: [], another_category: [], collect_method: { code: 'Self-identified' } },
-          ethnicity: null,
+          ethnicity: 'French Canadian',
+          ethnicities: null,
         },
-        { participant_id: 'P3', race: null, ethnicity: null },
+        { participant_id: 'P3', race: null, ethnicity: null, ethnicities: null },
       ],
     });
   });
@@ -93,5 +96,24 @@ describe('toList', () => {
 describe('resolveMultiValueDemographics', () => {
   it('resolves a legacy string to null', () => {
     expect(resolveMultiValueDemographics('ethnicity')({ ethnicity: 'French Canadian' })).toBeNull();
+  });
+});
+
+describe('resolveLegacyEthnicity', () => {
+  it('returns a legacy string as is', () => {
+    expect(resolveLegacyEthnicity({ ethnicity: 'French Canadian' })).toBe('French Canadian');
+  });
+
+  it('joins the display values of a multi-valued ethnicity, falling back to its codes', () => {
+    expect(resolveLegacyEthnicity({ ethnicity: { code: ['a', 'b'], display: ['Haitian', 'Lebanese'] } })).toBe(
+      'Haitian, Lebanese'
+    );
+    expect(resolveLegacyEthnicity({ ethnicity: { code: ['Haitian'], display: [] } })).toBe('Haitian');
+  });
+
+  it('returns null when ethnicity is missing or empty', () => {
+    expect(resolveLegacyEthnicity({})).toBeNull();
+    expect(resolveLegacyEthnicity({ ethnicity: null })).toBeNull();
+    expect(resolveLegacyEthnicity({ ethnicity: { code: [], display: [] } })).toBeNull();
   });
 });

@@ -21,6 +21,25 @@ export const resolveDemographicList =
   (parent: Record<string, ListValue>): string[] =>
     toList(parent?.[field]);
 
+/**
+ * Resolves the deprecated `ethnicity` String field, kept so clients still querying it as a scalar keep working.
+ * A legacy plain string is returned as is. A multi-valued ethnicity is flattened to its display values (falling back to
+ * its codes when no display is indexed), joined with ', '.
+ */
+export const resolveLegacyEthnicity = (parent: Record<string, unknown>): string | null => {
+  const value = parent?.ethnicity;
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return null;
+  }
+  const { code, display } = value as Record<string, ListValue>;
+  const displays = toList(display);
+  const values = displays.length ? displays : toList(code);
+  return values.length ? values.join(', ') : null;
+};
+
 /** Resolves `race` or `ethnicity`: a legacy plain string is not a multi-valued demographic, so it resolves to null. */
 export const resolveMultiValueDemographics =
   (field: 'race' | 'ethnicity') =>

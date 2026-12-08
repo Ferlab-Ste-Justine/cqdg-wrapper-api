@@ -14,7 +14,7 @@ import { BiospecimensType } from '#src/graphql/biospecimen/types/biospecimen';
 import { FilesType } from '#src/graphql/file/types/file';
 import { StudyType } from '#src/graphql/study/types/study';
 
-import { resolveDemographicList, resolveMultiValueDemographics } from '../demographicsResolver';
+import { resolveDemographicList, resolveLegacyEthnicity, resolveMultiValueDemographics } from '../demographicsResolver';
 import extendedMapping from '../extendedMapping';
 import DiagnosesType from './diagnoses';
 import FamilyRelationshipsType from './familyRelationships';
@@ -69,7 +69,12 @@ export const ParticipantType = new GraphQLObjectType({
     age_of_death: { type: GraphQLString },
     cause_of_death: { type: GraphQLString },
     deceasedBoolean: { type: GraphQLBoolean },
-    ethnicity: { type: CodeDisplayListMethodType, resolve: resolveMultiValueDemographics('ethnicity') },
+    ethnicity: {
+      type: GraphQLString,
+      deprecationReason: 'Use `ethnicities`, which exposes the multi-valued ethnicity with its collection method.',
+      resolve: resolveLegacyEthnicity,
+    },
+    ethnicities: { type: CodeDisplayListMethodType, resolve: resolveMultiValueDemographics('ethnicity') },
     family_id: { type: GraphQLString },
     family_type: { type: GraphQLString },
     is_a_proband: { type: GraphQLBoolean },
