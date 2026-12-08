@@ -15,11 +15,16 @@ export const toList = (value: ListValue): string[] => {
   return Array.isArray(value) ? value : [value];
 };
 
-/** Resolves `code`, `display` or `another_category` of a multi-valued demographic as a list. */
+/**
+ * Resolves `code`, `display` or `another_category` of a multi-valued demographic as a list. A missing or empty value
+ * resolves to null rather than [], so clients falling back on a placeholder (`value?.display || '-'`) keep working.
+ */
 export const resolveDemographicList =
   (field: 'code' | 'display' | 'another_category') =>
-  (parent: Record<string, ListValue>): string[] =>
-    toList(parent?.[field]);
+  (parent: Record<string, ListValue>): string[] | null => {
+    const values = toList(parent?.[field]);
+    return values.length ? values : null;
+  };
 
 /**
  * Resolves the deprecated `ethnicity` String field, kept so clients still querying it as a scalar keep working.
