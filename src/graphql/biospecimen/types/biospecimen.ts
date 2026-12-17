@@ -12,7 +12,7 @@ import { GraphQLInt, GraphQLList, GraphQLObjectType, GraphQLString } from 'graph
 import { esBiospecimenIndex } from '#src/config/env';
 import { FilesType } from '#src/graphql/file/types/file';
 import { ParticipantType } from '#src/graphql/participant/types/participant';
-import { getBiospecimenSourceExcludes, getSelectedNodeFields, withSearchParams } from '#src/graphql/selection';
+import { BIOSPECIMEN_HEAVY_FIELDS, withoutHits, withSourceExcludes } from '#src/graphql/selection';
 import { StudyType } from '#src/graphql/study/types/study';
 
 import extendedMapping from '../extendedMapping';
@@ -92,8 +92,7 @@ export const BiospecimensType = new GraphQLObjectType({
       type: BiospecimenHitsType,
       args: hitsArgsType,
       resolve: (parent, args, context, info) => {
-        const _source_excludes = getBiospecimenSourceExcludes(getSelectedNodeFields(info));
-        const esClient = withSearchParams(context.esClient, { _source_excludes });
+        const esClient = withSourceExcludes(context.esClient, info, BIOSPECIMEN_HEAVY_FIELDS);
         return hitsResolver(parent, args, BiospecimenType, esClient, context.devMode);
       },
     },
@@ -111,9 +110,8 @@ export const BiospecimensType = new GraphQLObjectType({
     aggregations: {
       type: BiospecimenAgg,
       args: aggregationsArgsType,
-      // size: 0, otherwise ES also returns 10 full documents that are never used
       resolve: (parent, args, context, info) =>
-        aggsResolver(args, info, BiospecimenType, withSearchParams(context.esClient, { size: 0 })),
+        aggsResolver(args, info, BiospecimenType, withoutHits(context.esClient)),
     },
   }),
 });

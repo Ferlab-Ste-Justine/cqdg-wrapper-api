@@ -16,18 +16,43 @@ export const withSearchParams = (esClient: Client, extraParams: Record<string, u
     search: (params: Record<string, unknown>) => esClient.search({ ...params, ...extraParams }),
   }) as unknown as Client;
 
+/** A heavy part of a document: its path in the ES document and the GraphQL selection that needs it. */
+export type HeavyField = { source: string; selection: string };
+
 /**
- * Heavy parts of a biospecimen document to leave out of the response when they are not selected. `files` is by far the
- * largest (some biospecimens have 100+ files), mostly because of `files.sequencing_experiment`.
- * Excluding the unselected parts, rather than including the selected ones, keeps resolvers reading other fields than the
- * one they are named after working (ex: `websites` reads `website`).
+ * Paths of the heavy fields to leave out of the ES response because the query does not select them. Excluding the
+ * unselected parts, rather than including the selected ones, keeps resolvers reading other fields than the one they are
+ * named after working.
+ * Parents must come before their children: a child is not listed when its parent is already excluded.
  */
-export const getBiospecimenSourceExcludes = (nodeFields: Record<string, unknown>): string[] => {
-  const excludes = ['participant', 'study'].filter((field) => !nodeFields[field]);
-  if (!nodeFields.files) {
-    excludes.push('files');
-  } else if (!get(nodeFields, 'files.hits.edges.node.sequencing_experiment')) {
-    excludes.push('files.sequencing_experiment');
-  }
-  return excludes;
-};
+export const getSourceExcludes = (nodeFields: Record<string, unknown>, heavyFields: HeavyField[]): string[] =>
+  heavyFields.reduce<string[]>((excludes, { source, selection }) => {
+    const parentExcluded = excludes.some((exclude) => source.startsWith(`${exclude}.`));
+    return parentExcluded || get(nodeFields, selection) ? excludes : [...excludes, source];
+  }, []);
+
+/** Client for a `hits` resolver that leaves the unselected heavy fields out of the ES response. */
+export const withSourceExcludes = (esClient: Client, info: GraphQLResolveInfo, heavyFields: HeavyField[]): Client =>
+  withSearchParams(esClient, { _source_excludes: getSourceExcludes(getSelectedNodeFields(info), heavyFields) });
+
+/** Client for an `aggregations` resolver: size 0, otherwise ES also returns 10 full documents that are never used. */
+export const withoutHits = (esClient: Client): Client => withSearchParams(esClient, { size: 0 });
+
+const FILES_NODE = 'files.hits.edges.node';
+const FILES_HEAVY_FIELDS: HeavyField[] = [
+  { source: 'files', selection: 'files' },
+  { source: 'files.biospecimens', selection: `${FILES_NODE}.biospecimens` },
+  { source: 'files.sequencing_experiment', selection: `${FILES_NODE}.sequencing_experiment` },
+  {
+    source: 'files.sequencing_experiment.analysis_files',
+    selection: `${FILES_NODE}.sequencing_experiment.analysis_files`,
+  },
+];
+
+export const BIOSPECIMEN_HEAVY_FIELDS: HeavyField[] = [
+  { source: 'participant', selection: 'participant' },
+  { source: 'study', selection: 'study' },
+  ...FILES_HEAVY_FIELDS,
+];
+
+export const PARTICIPANT_HEAVY_FIELDS: HeavyField[] = FILES_HEAVY_FIELDS;
