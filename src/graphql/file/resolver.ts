@@ -4,6 +4,7 @@ import fetch from 'node-fetch';
 import { ferloadURL } from '#src/config/env';
 
 import ParticipantModel from '../participant/model';
+import { getSelectedNodeFields } from '../selection';
 
 export const hitsResolverNested = async (parent, args, esClient) => {
   try {
@@ -24,10 +25,17 @@ export const hitsResolverNested = async (parent, args, esClient) => {
   }
 };
 
-const filesResolver = async (parent, args, type, context) => {
+const filesResolver = async (parent, args, type, context, info) => {
   try {
     const { esClient, auth, devMode } = context;
     const filesHits = await hitsResolver(parent, args, type, esClient, devMode);
+
+    // Files are often nested under a list (ex: biospecimens), so this resolver runs once per parent: only call Ferload
+    // when the authorization is requested.
+    if (!getSelectedNodeFields(info).user_authorized) {
+      return filesHits;
+    }
+
     const file_ids: string[] = filesHits?.edges.map((file) => file.stable_file_id);
 
     const res = await fetch(`${ferloadURL}/permissions/by-list`, {

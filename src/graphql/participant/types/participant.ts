@@ -12,6 +12,7 @@ import { GraphQLBoolean, GraphQLInt, GraphQLList, GraphQLObjectType, GraphQLStri
 import { esParticipantIndex } from '#src/config/env';
 import { BiospecimensType } from '#src/graphql/biospecimen/types/biospecimen';
 import { FilesType } from '#src/graphql/file/types/file';
+import { PARTICIPANT_HEAVY_FIELDS, withoutHits, withSourceExcludes } from '#src/graphql/selection';
 import { StudyType } from '#src/graphql/study/types/study';
 
 import { resolveDemographicList, resolveLegacyEthnicity, resolveMultiValueDemographics } from '../demographicsResolver';
@@ -143,8 +144,10 @@ export const ParticipantsType = new GraphQLObjectType({
     hits: {
       type: ParticipantHitsType,
       args: hitsArgsType,
-      resolve: (parent, args, context) =>
-        hitsResolver(parent, args, ParticipantType, context.esClient, context.devMode),
+      resolve: (parent, args, context, info) => {
+        const esClient = withSourceExcludes(context.esClient, info, PARTICIPANT_HEAVY_FIELDS);
+        return hitsResolver(parent, args, ParticipantType, esClient, context.devMode);
+      },
     },
     mapping: { type: GraphQLJSON },
     extended: {
@@ -160,7 +163,8 @@ export const ParticipantsType = new GraphQLObjectType({
     aggregations: {
       type: ParticipantAgg,
       args: aggregationsArgsType,
-      resolve: (parent, args, context, info) => aggsResolver(args, info, ParticipantType, context.esClient),
+      resolve: (parent, args, context, info) =>
+        aggsResolver(args, info, ParticipantType, withoutHits(context.esClient)),
     },
   }),
 });

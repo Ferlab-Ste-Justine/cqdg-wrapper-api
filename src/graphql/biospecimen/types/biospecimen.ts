@@ -12,6 +12,7 @@ import { GraphQLInt, GraphQLList, GraphQLObjectType, GraphQLString } from 'graph
 import { esBiospecimenIndex } from '#src/config/env';
 import { FilesType } from '#src/graphql/file/types/file';
 import { ParticipantType } from '#src/graphql/participant/types/participant';
+import { BIOSPECIMEN_HEAVY_FIELDS, withoutHits, withSourceExcludes } from '#src/graphql/selection';
 import { StudyType } from '#src/graphql/study/types/study';
 
 import extendedMapping from '../extendedMapping';
@@ -90,8 +91,10 @@ export const BiospecimensType = new GraphQLObjectType({
     hits: {
       type: BiospecimenHitsType,
       args: hitsArgsType,
-      resolve: (parent, args, context) =>
-        hitsResolver(parent, args, BiospecimenType, context.esClient, context.devMode),
+      resolve: (parent, args, context, info) => {
+        const esClient = withSourceExcludes(context.esClient, info, BIOSPECIMEN_HEAVY_FIELDS);
+        return hitsResolver(parent, args, BiospecimenType, esClient, context.devMode);
+      },
     },
     mapping: { type: GraphQLJSON },
     extended: {
@@ -107,7 +110,8 @@ export const BiospecimensType = new GraphQLObjectType({
     aggregations: {
       type: BiospecimenAgg,
       args: aggregationsArgsType,
-      resolve: (parent, args, context, info) => aggsResolver(args, info, BiospecimenType, context.esClient),
+      resolve: (parent, args, context, info) =>
+        aggsResolver(args, info, BiospecimenType, withoutHits(context.esClient)),
     },
   }),
 });
