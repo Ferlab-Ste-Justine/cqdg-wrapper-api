@@ -12,6 +12,7 @@ import { GraphQLInt, GraphQLList, GraphQLObjectType, GraphQLString } from 'graph
 import { esBiospecimenIndex } from '#src/config/env';
 import { FilesType } from '#src/graphql/file/types/file';
 import { ParticipantType } from '#src/graphql/participant/types/participant';
+import { getBiospecimenSourceExcludes, getSelectedNodeFields, withSearchParams } from '#src/graphql/selection';
 import { StudyType } from '#src/graphql/study/types/study';
 
 import extendedMapping from '../extendedMapping';
@@ -90,8 +91,11 @@ export const BiospecimensType = new GraphQLObjectType({
     hits: {
       type: BiospecimenHitsType,
       args: hitsArgsType,
-      resolve: (parent, args, context) =>
-        hitsResolver(parent, args, BiospecimenType, context.esClient, context.devMode),
+      resolve: (parent, args, context, info) => {
+        const _source_excludes = getBiospecimenSourceExcludes(getSelectedNodeFields(info));
+        const esClient = withSearchParams(context.esClient, { _source_excludes });
+        return hitsResolver(parent, args, BiospecimenType, esClient, context.devMode);
+      },
     },
     mapping: { type: GraphQLJSON },
     extended: {
@@ -107,7 +111,9 @@ export const BiospecimensType = new GraphQLObjectType({
     aggregations: {
       type: BiospecimenAgg,
       args: aggregationsArgsType,
-      resolve: (parent, args, context, info) => aggsResolver(args, info, BiospecimenType, context.esClient),
+      // size: 0, otherwise ES also returns 10 full documents that are never used
+      resolve: (parent, args, context, info) =>
+        aggsResolver(args, info, BiospecimenType, withSearchParams(context.esClient, { size: 0 })),
     },
   }),
 });

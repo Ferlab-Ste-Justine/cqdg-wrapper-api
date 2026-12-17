@@ -101,7 +101,7 @@ export const FilesType = new GraphQLObjectType({
     hits: {
       type: FileHitsType,
       args: hitsArgsType,
-      resolve: (parent, args, context) => filesResolver(parent, args, FileType, context),
+      resolve: (parent, args, context, info) => filesResolver(parent, args, FileType, context, info),
     },
     mapping: { type: GraphQLJSON },
     extended: {
